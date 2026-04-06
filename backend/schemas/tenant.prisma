@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Tenant {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  displayName String
+  dbFile      String   @unique
+  createdAt   DateTime @default(now())
+}
+
+
+model School {
+  id         Int             @id @default(autoincrement())
+  email      String          @unique
+  password   String
+  dbFile     String          @unique
+  paymentOptions PaymentModel[] // <- One-to-many relationship
+  createdAt  DateTime        @default(now())
+}
+
+model PaymentModel {
+  paymentMID     String   @id @default(cuid())
+  paymentOption  String   // e.g., "EquityBank", "CoopSacco"
+  paymentAccount String   // e.g., account number
+  apiBaseUrl     String?  // e.g., https://api.equitybank.com
+  apiKey         String?
+  apiSecret      String?
+  accessToken    String?
+  tokenExpiry    DateTime?
+  balance        Decimal?  @default(0.0)
+
+  schoolId       Int
+  school         School   @relation(fields: [schoolId], references: [id])
+}
+
+model SuperUser {
+  id       Int    @id @default(autoincrement())
+  email    String @unique
+  code     String?
+  verified Boolean @default(false)
+  codeIssuedAt DateTime?
+}
+
+model Announcement {
+  event_id           Int       @id
+  event_name         String
+  event_description  String
+  event_participants String
+
+  timetable          Timetable[]
+}
+
+model Actor {
+  actor_id   Int         @id
+  actor_name String
+
+  privileges Privilege[]
+}
+
+
+model Parent {
+  parent_id  Int       @id
+  full_name  String
+  contact    String
+  email      String
+
+  students   Student[]
+}
+
+
+model Class {
+  class_id   Int       @id
+  class_name String
+  stream     Stream    @relation(fields: [stream_id], references: [stream_id])
+  stream_id  Int
+  teacher    Teacher   @relation(fields: [teacher_id], references: [staff_id])
+  teacher_id Int
+
+  students   Student[]
+  exams      Exam[]
+  academics  StudentAcademic[]
+  timetable  Timetable[]
+}
+
+
+model Stream {
+  stream_id        Int        @id @default(autoincrement())
+  stream_identity  String
+  classes          Class[]
+}
+
+
+model Timetable {
+  schedule_id      Int        @id
+  class_id         Int
+  event_id         Int
+  time             DateTime
+  timetable_expiry DateTime
+
+  class            Class      @relation(fields: [class_id], references: [class_id])
+  event            Announcement @relation(fields: [event_id], references: [event_id])
+}
+
+model Staff {
+  staff_id          Int            @id @default(autoincrement())
+  full_name         String
+  email             String         @unique
+  password          String
+  staff_category_id Int
+  privilege_id      Int
+
+  staff_category    StaffCategory  @relation(fields: [staff_category_id], references: [staff_category_id])
+  privilege         Privilege      @relation(fields: [privilege_id], references: [privilege_id])
+  teacher           Teacher?
+}
+
+model Privilege {
+  privilege_id   Int     @id
+  privilege_name String
+  actor          Actor   @relation(fields: [actor_id], references: [actor_id])
+  actor_id       Int
+
+  staff          Staff[]
+}
+
+model StaffCategory {
+  staff_category_id Int    @id
+  category_name     String
+
+  staff             Staff[]
+}
+
+model Teacher {
+  staff_id    Int     @id
+  role        String
+  subject_ids String  // JSON or comma-separated, can be normalized later
+
+  staff       Staff   @relation(fields: [staff_id], references: [staff_id])
+  classes     Class[]
+  fees        StudentFee[]
+}
+
+
+model Student {
+  admission_number Int       @id
+  clerk_user_id    String?   @unique
+  full_name        String
+  class            Class     @relation(fields: [class_id], references: [class_id])
+  class_id         Int
+  subject          Subject   @relation(fields: [subject_id], references: [subject_id])
+  subject_id       Int
+  parent           Parent    @relation(fields: [parent_id], references: [parent_id])
+  parent_id        Int
+
+  fees             StudentFee[]
+  academics        StudentAcademic[]
+}
+
+
+model StudentFee {
+  id               Int      @id @default(autoincrement())
+  admission_number Int
+  staff_id         Int
+  total_amount     Decimal
+  balance          Decimal
+  perdon           Boolean
+
+  student          Student   @relation(fields: [admission_number], references: [admission_number])
+  teacher          Teacher   @relation(fields: [staff_id], references: [staff_id])
+}
+
+
+model StudentAcademic {
+  id                Int      @id @default(autoincrement())
+  class_id          Int
+  admission_number  Int
+
+  student           Student  @relation(fields: [admission_number], references: [admission_number])
+  class             Class    @relation(fields: [class_id], references: [class_id])
+}
+
+
+model Subject {
+  subject_id   Int       @id
+  subject_code String
+  subject_name String
+
+  students     Student[]
+  exams        Exam[]
+}
+
+model Exam {
+  id                Int             @id @default(autoincrement())
+  subject_id        Int
+  class_id          Int
+  score_onject      String
+  exam_category_id  Int
+  grading_preset_id Int
+
+  subject           Subject         @relation(fields: [subject_id], references: [subject_id])
+  class             Class           @relation(fields: [class_id], references: [class_id])
+  exam_category     ExamCategory    @relation(fields: [exam_category_id], references: [exam_category_id])
+  grading_preset    GradingPreset   @relation(fields: [grading_preset_id], references: [grading_preset_id])
+}
+
+model ExamCategory {
+  exam_category_id   Int    @id
+  exam_category_name String
+
+  exams              Exam[]
+}
+
+model GradingPreset {
+  grading_preset_id   Int    @id
+  grading_preset_object String
+
+  exams                Exam[]
+}

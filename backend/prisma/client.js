@@ -1,0 +1,1 @@
+export default prisma = () => import('prisma/client').then(({ PrismaClient }) => new PrismaClient());
